@@ -1,0 +1,68 @@
+name: Bump Cra
+
+# Points version.json at Cra's latest release. The checksums come from the release's
+# own SHA256SUMS.txt, so nothing is downloaded but that file. Runs every hour; the
+# Cra release workflow doesn't call it, so a new release reaches this flake within the hour.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump-cra
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Update version.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo crabrowser/cra --json tagName --jq .tagName)"
+          version="${tag#v}"
+          current="$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
+          if [ "$version" = "$current" ]; then
+            echo "Up to date at $current"
+            exit 0
+          fi
+
+          gh release download "$tag" --repo crabrowser/cra --pattern SHA256SUMS.txt --output sums.txt
+          arm_hex="$(awk '$2 == "Cra.zip" { print $1 }' sums.txt)"
+          intel_hex="$(awk '$2 == "Cra-Intel.zip" { print $1 }' sums.txt)"
+          rm sums.txt
+
+          for sum in "$arm_hex" "$intel_hex"; do
+            [[ "$sum" =~ ^[0-9a-f]{64}$ ]] || { echo "Bad checksum in $tag's SHA256SUMS.txt: '$sum'" >&2; exit 1; }
+          done
+
+          python3 - "$version" "$arm_hex" "$intel_hex" <<'PY'
+          import base64, json, sys
+
+          version, arm_hex, intel_hex = sys.argv[1:4]
+          def to_sri(h):
+              return "sha256-" + base64.b64encode(bytes.fromhex(h)).decode("ascii")
+
+          data = {
+              "version": version,
+              "hashes": {
+                  "aarch64-darwin": to_sri(arm_hex),
+                  "x86_64-darwin": to_sri(intel_hex),
+              },
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "cra $version"
+          git push
