@@ -1,7 +1,7 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "hashes": {
-    "aarch64-darwin": "sha256-lWTMScyZzLyumqXXpmHXA8K6s0jEztvMl39q+Evoq/8=",
-    "x86_64-darwin": "sha256-skDx7gQ3Q0ZHkz1B29Qd6ObScGMa/aOG0w2+CAOyfVU="
+    "aarch64-darwin": "sha256-AGQxzvQ6Owd3/iABj3VAy8p14kxBEX57kjSslkM8Ah8=",
+    "x86_64-darwin": "sha256-tfogGcZMSQIS3gk3qxvkmfpMl0zgEhxCkfi93seuTtk="
   }
 }
